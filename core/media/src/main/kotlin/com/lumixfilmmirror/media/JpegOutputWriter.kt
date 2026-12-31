@@ -37,7 +37,7 @@ sealed interface ExportDestination {
     data class Folder(val treeUri: Uri) : ExportDestination
 }
 
-/** Shared by local import and future camera/engine output. Default dimensions are never capped. */
+/** Shared by local import and future camera/engine output. Resolve the output layout before decoding. */
 class JpegOutputWriter internal constructor(context: Context, models: MobileFilmModelLibrary) {
     constructor(context: Context) : this(context, MobileFilmModelLibrary(context))
     private val context = context.applicationContext
@@ -95,11 +95,11 @@ class JpegOutputWriter internal constructor(context: Context, models: MobileFilm
                     completed = true
                     return@withLock result
                 }
-                val size = settings.contentSize(source.size)
-                val layout = FrameLayouts.plan(size, frame, stockArtwork = film != null)
+                val layout = FrameLayouts.forOutput(settings.contentSize(source.size), frame, stockArtwork = film != null)
+                val size = layout.photoSize
                 val temp = cache.newTemporaryFile(if (png) "png" else "jpg")
                 try {
-                    var pixels = decode(source, size)
+                    var pixels = preparePixels(source, size, film)
                     timing.mark("decode_and_orientation")
                     try {
                         onStage(PhotoProcessingStage.RENDERING)
@@ -122,7 +122,7 @@ class JpegOutputWriter internal constructor(context: Context, models: MobileFilm
                         timing.mark("frame")
                         renderContext.ensureActive()
                         onStage(PhotoProcessingStage.ENCODING)
-                        temp.outputStream().buffered().use { output ->
+                        temp.outputStream().buffered(128 * 1024).use { output ->
                             if (png) {
                                 check(pixels.compress(Bitmap.CompressFormat.PNG, 100, output)) { "无法写入 PNG" }
                             } else {
@@ -175,9 +175,8 @@ class JpegOutputWriter internal constructor(context: Context, models: MobileFilm
         require(longEdge > 0)
         require(lut == null || film == null) { "请分别选择胶片模拟或 LUT 处理" }
         require(frameNumber > 0)
-        val layout = FrameLayouts.preview(FrameLayouts.plan(output.contentSize(source.size), frame, stockArtwork = film != null), longEdge)
-        val pixels = previewPixels(source, PixelSize(maxOf(1, kotlin.math.round(layout.photo.width).toInt()),
-            maxOf(1, kotlin.math.round(layout.photo.height).toInt())), lut, film, checkActive = checkActive)
+        val layout = FrameLayouts.preview(FrameLayouts.forOutput(output.contentSize(source.size), frame, stockArtwork = film != null), longEdge)
+        val pixels = previewPixels(source, layout.photoSize, lut, film, checkActive = checkActive)
         try {
             checkActive()
             val result = frames.render(pixels, source, frame, layout, film?.preset, frameNumber,
@@ -198,7 +197,7 @@ class JpegOutputWriter internal constructor(context: Context, models: MobileFilm
         // therefore simulates at the chosen export dimensions, then low-pass downsamples for display.
         // Small catalogue cards keep the cheaper approximation by omitting this size.
         val renderSize = if(film != null)filmOutputSize ?: size else size
-        var pixels = decode(source, renderSize)
+        var pixels = preparePixels(source, renderSize, film)
         try {
             film?.let { renderFilm(source, renderSize, it, pixels) { fresh -> pixels = fresh } }
             lut?.render(pixels, source, checkActive)
@@ -228,7 +227,7 @@ class JpegOutputWriter internal constructor(context: Context, models: MobileFilm
             coroutineContext.ensureActive()
             filmEngine.disableGpu()
             initial.recycle()
-            val fresh = decode(source, size)
+            val fresh = preparePixels(source, size, plan)
             onReset(fresh) // Transfer cleanup ownership before the next cancellable operation.
             return filmEngine.renderCpu(fresh, plan, source.size,source)
         }
@@ -241,7 +240,13 @@ class JpegOutputWriter internal constructor(context: Context, models: MobileFilm
         checkActive()
     }
 
-    private fun decode(source: SourceImage, size: PixelSize): Bitmap {
+    private fun preparePixels(source: SourceImage, size: PixelSize, film: FilmRenderPlan?): Bitmap {
+        // Native RAW film reads oriented RGB directly from working.raw10 and preserves target alpha.
+        if (film != null && source.rawWorkingFile != null) {
+            return Bitmap.createBitmap(size.width, size.height, Bitmap.Config.ARGB_8888).apply {
+                eraseColor(android.graphics.Color.BLACK)
+            }
+        }
         val ratio = minOf(source.size.width.toFloat() / size.width, source.size.height.toFloat() / size.height)
         var sample = 1
         while (sample * 2 <= ratio) sample *= 2

@@ -106,7 +106,7 @@ internal fun FilmCategories(state: WorkspaceState, workspace:WorkspaceViewModel,
                             val morph=with(shared) { Modifier.sharedElement(rememberSharedContentState("film-${it.id}"),visibility,
                                 boundsTransform={ _,_->tween(if(reduced)0 else 420,easing=MirrorEase) }) }
                             FilmCartridge(it,Modifier.align(Alignment.CenterEnd).offset(x=8.dp,y=9.dp)
-                                .width(maxWidth*.39f).height(cardHeight*1.02f).then(morph),roll=roll.value,yaw=-6f,grounded=true)
+                                .width(maxWidth*.39f).height(cardHeight*1.02f).then(morph),rollAngle={ roll.value },yawAngle={ -6f },grounded=true)
                         }
                         FilmSmallAction("浏览${category.label}",DotGlyph.RIGHT,
                             Modifier.align(Alignment.BottomEnd).padding(end=13.dp,bottom=12.dp),light=true) { onCategory(category) }
@@ -159,13 +159,13 @@ internal fun FilmCarousel(films: List<FilmPreset>, category: FilmCategory, initi
             pageSize=PageSize.Fixed(step),contentPadding=PaddingValues(vertical=((viewHeight-step)/2).coerceAtLeast(0.dp)),
             beyondViewportPageCount=1) { index ->
             val film=films[index%count]
-            val distance=(pager.currentPage-index)+pager.currentPageOffsetFraction
-            val center=(1f-abs(distance).coerceIn(0f,1f))
-            Row(Modifier.fillMaxSize().zIndex(center),verticalAlignment=Alignment.CenterVertically) {
+            fun pageDistance() = (pager.currentPage - index) + pager.currentPageOffsetFraction
+            fun proximity() = 1f - abs(pageDistance()).coerceAtMost(1f)
+            Row(Modifier.fillMaxSize().zIndex(if (index == pager.currentPage) 1f else 0f),verticalAlignment=Alignment.CenterVertically) {
                 Canvas(Modifier.padding(start=22.dp).width(9.dp).fillMaxHeight()) {
                     val x=size.width/2
                     drawLine(tones.ink.copy(.18f),Offset(x,0f),Offset(x,size.height),1.dp.toPx())
-                    if(center>.9f)drawRoundRect(Color(0xFFF2C34C),Offset(x-2.dp.toPx(),size.height/2-12.dp.toPx()),Size(4.dp.toPx(),24.dp.toPx()),
+                    if(proximity()>.9f)drawRoundRect(Color(0xFFF2C34C),Offset(x-2.dp.toPx(),size.height/2-12.dp.toPx()),Size(4.dp.toPx(),24.dp.toPx()),
                         androidx.compose.ui.geometry.CornerRadius(2.dp.toPx()))
                     else drawCircle(tones.ink.copy(.32f),2.dp.toPx(),Offset(x,size.height/2))
                 }
@@ -174,6 +174,8 @@ internal fun FilmCarousel(films: List<FilmPreset>, category: FilmCategory, initi
                     boundsTransform={ _,_->tween(if(reduced)0 else 420,easing=MirrorEase) }) } else Modifier
                 FilmCartridge(film,Modifier.weight(.72f).requiredHeight(step*1.43f).then(morph)
                     .graphicsLayer {
+                        val distance = pageDistance()
+                        val center = proximity()
                         scaleX=.8f+center*.2f; scaleY=scaleX
                         translationX=abs(distance).coerceIn(0f,2f)*11.dp.toPx()
                         alpha=.32f+center*.68f
@@ -184,8 +186,9 @@ internal fun FilmCarousel(films: List<FilmPreset>, category: FilmCategory, initi
                             if(reduced) { pager.scrollToPage(index); onPage(index%count); onDetail(film) }
                             else pager.animateScrollToPage(index)
                         }
-                    },roll=roll.value+distance.coerceIn(-2f,2f)*3f,yaw=-7f+distance.coerceIn(-1f,1f)*6f,
-                    pitch=4f,illumination=.60f+center*.4f)
+                    }, rollAngle = { roll.value + pageDistance().coerceIn(-2f, 2f) * 3f },
+                    yawAngle = { -7f + pageDistance().coerceIn(-1f, 1f) * 6f },
+                    pitch = 4f, light = { .60f + proximity() * .4f })
             }
         } else Text("此分类暂无胶卷",Modifier.align(Alignment.Center))
         Canvas(Modifier.fillMaxSize()) {
@@ -240,7 +243,7 @@ internal fun FilmDetail(film: FilmPreset,state: WorkspaceState,workspace: Worksp
                         val morph=with(shared) { Modifier.sharedElement(rememberSharedContentState("film-${film.id}"),visibility,
                             boundsTransform={ _,_->tween(if(reduced)0 else 420,easing=MirrorEase) }) }
                         FilmCartridge(film,Modifier.align(Alignment.BottomCenter).width(heroWidth*.56f).height(heroHeight-44.dp).then(morph),
-                            roll=rotation.value,yaw=-4f,pitch=1f,grounded=true)
+                            rollAngle={ rotation.value },yawAngle={ -4f },pitch=1f,grounded=true)
                     }
                 }
             }

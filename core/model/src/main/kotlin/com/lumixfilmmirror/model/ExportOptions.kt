@@ -12,16 +12,18 @@ enum class ExportFormat(val title: String) {
     PNG("PNG · 透明底"),
 }
 
-/** Percentage scales image content. Frame layout then determines the final canvas dimensions. */
+/** Percentage sets the input size used by the output layout. */
 data class JpegOutput(
     val dimensionPercent: Int = 100,
-    val compressionQuality: Int = 95,
+    val compressionQuality: Int = DEFAULT_QUALITY,
     val format: ExportFormat = ExportFormat.JPEG,
 ) {
     init {
         require(dimensionPercent in 1..100)
         require(compressionQuality in 1..100)
     }
+
+    companion object { const val DEFAULT_QUALITY = 90 }
 
     fun contentSize(input: PixelSize): PixelSize = PixelSize(
         (input.width.toDouble() * dimensionPercent / 100).roundToInt().coerceAtLeast(1),

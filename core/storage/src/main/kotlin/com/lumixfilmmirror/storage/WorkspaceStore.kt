@@ -124,7 +124,7 @@ class WorkspaceStore(context: Context) {
     suspend fun readPreferences(): WorkspacePreferences {
         val values = preferences.data.first()
         return WorkspacePreferences(JpegOutput((values[percent] ?: 100).coerceIn(1, 100),
-            (values[quality] ?: 95).coerceIn(1, 100),
+            (values[quality] ?: JpegOutput.DEFAULT_QUALITY).coerceIn(1, 100),
             values[format]?.let { runCatching { ExportFormat.valueOf(it) }.getOrNull() } ?: ExportFormat.JPEG),
             values[folder], values[selected], values[processingBatch])
     }

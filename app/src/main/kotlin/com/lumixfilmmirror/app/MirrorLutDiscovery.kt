@@ -419,9 +419,9 @@ internal fun MirrorLutRecommendations(state:WorkspaceState,workspace:WorkspaceVi
                                 contentPadding=PaddingValues(horizontal=(maxWidth-width)/2),pageSpacing=-width*.14f,beyondViewportPageCount=1,
                                 key={cards.getOrNull(it)?.key ?: "recommendation-removed:$it"}) { index ->
                                 val card=cards.getOrNull(index) ?: return@HorizontalPager
-                                val d=(pager.currentPage-index)+pager.currentPageOffsetFraction
                                 Polaroid(card,"recommendation:${card.key}",state,workspace,personal,shared,visibility,
-                                    Modifier.fillMaxWidth().zIndex(3-abs(d)).graphicsLayer {
+                                    Modifier.fillMaxWidth().zIndex(3f-abs(pager.currentPage-index)).graphicsLayer {
+                                        val d=(pager.currentPage-index)+pager.currentPageOffsetFraction
                                         rotationZ=-d.coerceIn(-2f,2f)*10f; rotationY=-d.coerceIn(-2f,2f)*9f
                                         translationY=d*d*8.dp.toPx(); cameraDistance=12*density
                                     }.shadow(12.dp,RoundedCornerShape(5.dp)),collection=true,

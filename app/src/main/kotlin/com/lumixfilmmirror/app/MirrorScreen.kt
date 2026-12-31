@@ -31,6 +31,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -198,9 +199,7 @@ internal fun MirrorScreen(workspace: WorkspaceViewModel,widgetRequest: WidgetLau
                     "phone" -> {
                         workspace.treatment(PhotoTreatment.ORIGINAL)
                         workspace.updateFrame(FrameOptions())
-                        workspace.output(JpegOutput(100, 100))
-                        workspace.destination(ExportDestination.Gallery)
-                        workspace.export()
+                        workspace.saveCameraOriginals()
                     }
                     "film" -> { workspace.treatment(PhotoTreatment.FILM); tab = 1; pane = null }
                     "lut" -> { workspace.treatment(PhotoTreatment.LUT); tab = 2; pane = null }
@@ -358,7 +357,7 @@ private fun MirrorNavigation(selected: Int, modifier: Modifier,
         .border(1.dp, if (dark) Color.White.copy(.24f) else Color.White.copy(.75f), shape)) {
         val cell = (maxWidth - 12.dp) / 4
         val accent = if (selected == 1 || selected == 3) tones.amber else Color(0xFF94D3ED)
-        Box(Modifier.offset(x = 6.dp + cell * position, y = 6.dp).width(cell).height(64.dp).clip(RoundedCornerShape(32.dp))
+        Box(Modifier.offset { IntOffset((6.dp + cell * position).roundToPx(), 6.dp.roundToPx()) }.width(cell).height(64.dp).clip(RoundedCornerShape(32.dp))
             .background(Brush.verticalGradient(if (dark) listOf(accent.copy(.35f), Color(0xFF12232F).copy(.78f)) else listOf(tones.ink, tones.ink.copy(.86f))))
             .border(.8.dp, if (dark) accent.copy(.48f) else Color.Transparent, RoundedCornerShape(32.dp)))
     Row(Modifier.fillMaxSize().padding(6.dp)) {

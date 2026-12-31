@@ -32,6 +32,9 @@ import com.lumixfilmmirror.design.PaperPanel
 import com.lumixfilmmirror.media.ExportDestination
 import com.lumixfilmmirror.model.ExportFormat
 import com.lumixfilmmirror.model.JpegOutput
+import com.lumixfilmmirror.model.FrameLayouts
+import com.lumixfilmmirror.model.FramePreset
+import com.lumixfilmmirror.model.PhotoTreatment
 import com.lumixfilmmirror.model.LutRecipe
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
@@ -219,7 +222,7 @@ private fun ExportSettingsPanel(state: WorkspaceState, onChange: (JpegOutput) ->
             if (state.output.format == ExportFormat.PNG) Text("PNG 透明底用于「胶片暗盒」「记忆票根」。",
                 color = tones.secondaryInk, style = MaterialTheme.typography.bodySmall)
             Row(Modifier.fillMaxWidth()) {
-                Text("照片尺寸", Modifier.weight(1f))
+                Text(if (state.frame.preset == FramePreset.FILM) "暗盒成片尺寸" else "照片尺寸", Modifier.weight(1f))
                 Text("${state.output.dimensionPercent}%", fontFamily = FontFamily.Monospace)
             }
             Slider(value = state.output.dimensionPercent.toFloat(), valueRange = 1f..100f, steps = 98,
@@ -229,8 +232,10 @@ private fun ExportSettingsPanel(state: WorkspaceState, onChange: (JpegOutput) ->
                     enabled = !state.busy, onClick = { onChange(state.output.copy(dimensionPercent = percent)) }, label = { Text("$percent%") })
             }
             state.current?.let { photo ->
-                val size = state.output.contentSize(photo.size)
-                Text("照片内容 ${size.width} × ${size.height} · 无画框导出 ${size.width} × ${size.height}",
+                val layout = FrameLayouts.forOutput(state.output.contentSize(photo.size), state.frame,
+                    stockArtwork = state.treatment == PhotoTreatment.FILM)
+                val size = layout.photoSize
+                Text("照片区域 ${size.width} × ${size.height} · 最终画布 ${layout.canvas.width} × ${layout.canvas.height}",
                     color = tones.secondaryInk, style = MaterialTheme.typography.bodySmall)
             }
             HorizontalDivider(Modifier.padding(vertical = 8.dp), color = tones.rim)

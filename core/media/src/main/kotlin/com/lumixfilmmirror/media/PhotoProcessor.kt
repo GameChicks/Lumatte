@@ -10,7 +10,6 @@ import com.lumixfilmmirror.model.BatchExportOptions
 import com.lumixfilmmirror.model.FrameLayouts
 import com.lumixfilmmirror.model.FrameOptions
 import com.lumixfilmmirror.model.PixelSize
-import com.lumixfilmmirror.model.FrameLayout
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -159,7 +158,7 @@ class PhotoProcessor(context: Context) {
     suspend fun importFrameImage(uri: Uri): String = writer.frameAssets.importImage(uri)
     suspend fun importFrameFont(uri: Uri): String = writer.frameAssets.importFont(uri)
     fun exportLayout(source: SourceImage, options: BatchExportOptions, stockArtwork: Boolean = false) =
-        FrameLayouts.plan(options.jpeg.contentSize(source.size), options.frame, stockArtwork)
+        FrameLayouts.forOutput(options.jpeg.contentSize(source.size), options.frame, stockArtwork)
     fun lutBackend(): LutBackend = NativeLutRenderer.backend()
     fun filmBackend(): FilmBackend = FilmBackend.MOBILE_GLES3_WITH_CPU_FALLBACK
     fun filmSpatialEffectsInfo(): FilmSpatialEffectsInfo = FilmSpatialEffectsInfo()
@@ -194,7 +193,7 @@ class PhotoProcessor(context: Context) {
                         first = com.lumixfilmmirror.model.LutSlot(asset.id, 1f)))
                     val catalogue = ProcessingCatalogue(listOf(asset), emptyList(), emptyList())
                     val layout = FrameLayouts.preview(exportLayout(source, BatchExportOptions()), longEdge)
-                    val pixels = effectPreview(source, recipe, catalogue, photoSize(layout)).also { produced = it }
+                    val pixels = effectPreview(source, recipe, catalogue, layout.photoSize).also { produced = it }
                     val colours = LutGalleryColours.analyse(pixels, LutColourOrigin.PHOTO_PREVIEW, source.id.value)
                     coroutineContext.ensureActive()
                     LutCardPreview(asset.id, pixels, colours)
@@ -231,7 +230,7 @@ class PhotoProcessor(context: Context) {
         require(longEdge in 64..2048) { "预览长边需在 64～2048 像素之间" }
         previewGate.withPermit {
             val layout = FrameLayouts.preview(exportLayout(source, BatchExportOptions()), longEdge)
-            effectPreview(source, recipe, catalogue, photoSize(layout), filmOutputSize)
+            effectPreview(source, recipe, catalogue, layout.photoSize, filmOutputSize)
         }
     }
 
@@ -258,9 +257,10 @@ class PhotoProcessor(context: Context) {
             val active = coroutineContext
             require(frameNumber > 0)
             val stock = (recipe as? PhotoRecipe.Film)?.let { films.plan(it.parameters, catalogue.films, it.grainSeed).preset }
-            val layout = FrameLayouts.preview(exportLayout(source, options, stockArtwork = stock != null), longEdge, upscale)
-            val pixels = effectPreview(source, recipe, catalogue, photoSize(layout),
-                if(matchFilmOutput)options.jpeg.contentSize(source.size) else null)
+            val outputLayout = exportLayout(source, options, stockArtwork = stock != null)
+            val layout = FrameLayouts.preview(outputLayout, longEdge, upscale)
+            val pixels = effectPreview(source, recipe, catalogue, layout.photoSize,
+                if (matchFilmOutput) outputLayout.photoSize else null)
             try {
                 val transparent = options.jpeg.format == com.lumixfilmmirror.model.ExportFormat.PNG
                 val result = writer.framePreview(pixels, source, options.frame, layout, stock, frameNumber, transparent) { active.ensureActive() }
@@ -288,9 +288,6 @@ class PhotoProcessor(context: Context) {
             if(crop===complete)complete.copy(Bitmap.Config.ARGB_8888,false) ?: error("文字预览内存不足") else crop
         } finally {complete.recycle()}
     }
-
-    private fun photoSize(layout: FrameLayout) = PixelSize(maxOf(1, kotlin.math.round(layout.photo.width).toInt()),
-        maxOf(1, kotlin.math.round(layout.photo.height).toInt()))
 
     private suspend fun effectPreview(source: SourceImage, recipe: PhotoRecipe, catalogue: ProcessingCatalogue, size: PixelSize,
         filmOutputSize: PixelSize? = null): Bitmap {

@@ -48,8 +48,8 @@ private fun FilmPreset.artIdentity() = id.removeSuffix("_push1").removeSuffix("_
 
 /** One bounded raster per stock; draw-time perspective and shadows share the same geometry. */
 @Composable
-internal fun FilmCartridge(film: FilmPreset, modifier: Modifier = Modifier, roll: Float = 0f,
-    yaw: Float = 0f, pitch: Float = 0f, illumination: Float = 1f, grounded: Boolean = false) {
+internal fun FilmCartridge(film: FilmPreset, modifier: Modifier = Modifier, rollAngle: () -> Float = { 0f },
+    yawAngle: () -> Float = { 0f }, pitch: Float = 0f, light: () -> Float = { 1f }, grounded: Boolean = false) {
     val context = androidx.compose.ui.platform.LocalContext.current.applicationContext
     val identity = film.artIdentity()
     var texture by remember(identity) { mutableStateOf(cartridgeTextures[identity]) }
@@ -70,6 +70,9 @@ internal fun FilmCartridge(film: FilmPreset, modifier: Modifier = Modifier, roll
     Canvas(Modifier.fillMaxSize()) {
         val art = texture ?: return@Canvas
         val objectImage = art.objectImage
+        val roll = rollAngle()
+        val yaw = yawAngle()
+        val illumination = light()
         val angle = Math.toRadians(roll.toDouble())
         val width = objectImage.width.toFloat(); val height = objectImage.height.toFloat()
         val boxWidth = abs(width * cos(angle)).toFloat() + abs(height * sin(angle)).toFloat()
@@ -103,7 +106,7 @@ internal fun FilmCartridge(film: FilmPreset, modifier: Modifier = Modifier, roll
             destination.left + (art.shadowOffset[0] + mask.width) * scale,
             destination.top + (art.shadowOffset[1] + mask.height) * scale)
         transform(size.width * .027f, size.height * .026f) { canvas.drawBitmap(mask, null, shadowBox, shadowPaint) }
-        paint.colorFilter = ColorMatrixColorFilter(ColorMatrix(floatArrayOf(
+        paint.colorFilter = if (illumination == 1f) null else ColorMatrixColorFilter(ColorMatrix(floatArrayOf(
             illumination,0f,0f,0f,0f, 0f,illumination,0f,0f,0f, 0f,0f,illumination,0f,0f, 0f,0f,0f,1f,0f)))
         transform(0f, 0f) { canvas.drawBitmap(objectImage, null, destination, paint) }
         paint.colorFilter = null

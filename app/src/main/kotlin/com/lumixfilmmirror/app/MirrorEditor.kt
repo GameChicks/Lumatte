@@ -150,8 +150,14 @@ internal fun SwipePhotoPreview(state: WorkspaceState, workspace: WorkspaceViewMo
 }
 
 @Composable
+private fun PreviewPhoto(image: Bitmap, name: String, filter: (() -> ColorFilter?)?) {
+    val picture = remember(image) { image.asImageBitmap() }
+    Image(picture, name, Modifier.fillMaxSize(), contentScale = ContentScale.Fit, colorFilter = filter?.invoke())
+}
+
+@Composable
 internal fun EditedPreview(state: WorkspaceState, workspace: WorkspaceViewModel, frame: Boolean = false,
-    original: Boolean = false, colourFilter: ColorFilter? = null, onReady: ((Bitmap) -> Unit)? = null, compactHeight: Dp? = null,
+    original: Boolean = false, colourFilter: (() -> ColorFilter?)? = null, onReady: ((Bitmap) -> Unit)? = null, compactHeight: Dp? = null,
     compareOnHold: Boolean = false, matte: Color? = null, rotatePhotoForDevelopment: Boolean = false) {
     val source = state.current ?: return
     var held by remember(source.id) { mutableStateOf(false) }
@@ -170,7 +176,9 @@ internal fun EditedPreview(state: WorkspaceState, workspace: WorkspaceViewModel,
     // snapshot, and must not invalidate identical composition pixels while editing.
     val options = state.exportOptions.copy(jpeg = state.output.copy(compressionQuality = 100))
     val frameNumber = state.photos.indexOfFirst { it.id == source.id } + 1
-    val filmOutputSize=if(recipe is PhotoRecipe.Film)state.output.contentSize(source.size) else null
+    val filmOutputSize = if (recipe is PhotoRecipe.Film)
+        FrameLayouts.forOutput(state.output.contentSize(source.size), state.frame, stockArtwork = true).photoSize
+    else null
     val previewKey = listOf("editor", source.id, recipe, if (frame) options else null, if (frame) frameNumber else null, filmOutputSize)
     var bitmap by remember(source.id, frame) { mutableStateOf(workspace.displayPreviews.peek(previewKey)?.image) }
     var displayedKey by remember(source.id, frame) { mutableStateOf<Any?>(if(bitmap != null) previewKey else null) }
@@ -181,6 +189,8 @@ internal fun EditedPreview(state: WorkspaceState, workspace: WorkspaceViewModel,
         if (frame) state.output.format else null, filmOutputSize, state.luts, retry) {
         loading = workspace.displayPreviews.peek(previewKey) == null; problem = null
         try {
+            // Coalesce slider movement before starting another full-resolution film render.
+            if (loading && bitmap != null && filmOutputSize != null) delay(75)
             val frozenRecipe = recipe ?: error("照片配方不可用")
             val result = workspace.displayPreviews.load(previewKey, keepLoading = false) {
                 val catalogue = ProcessingCatalogue(state.luts, state.filmPresets, emptyList())
@@ -221,11 +231,10 @@ internal fun EditedPreview(state: WorkspaceState, workspace: WorkspaceViewModel,
         androidx.compose.animation.Crossfade(targetState=if(held)originalBitmap else bitmap,
             modifier=Modifier.fillMaxSize(),animationSpec=tween(if(LocalMirrorReducedMotion.current || held)0 else 180),
             label="edited-photo-proof") { shown -> shown?.let { image ->
+            val filter = if (held) null else colourFilter
             if (rotatePhotoForDevelopment) QuarterTurnViewport(clockwise = false, modifier = Modifier.fillMaxSize()) {
-                Image(image.asImageBitmap(), source.name, Modifier.fillMaxSize(), contentScale = ContentScale.Fit,
-                    colorFilter = if (held) null else colourFilter)
-            } else Image(image.asImageBitmap(), source.name, Modifier.fillMaxSize(), contentScale = ContentScale.Fit,
-                colorFilter = if (held) null else colourFilter)
+                PreviewPhoto(image, source.name, filter)
+            } else PreviewPhoto(image, source.name, filter)
         }
         }
         if(held && originalBitmap==null)CircularProgressIndicator(Modifier.size(24.dp))
@@ -342,7 +351,7 @@ private fun LutControls(state: WorkspaceState, workspace: WorkspaceViewModel, on
 
 @Composable
 internal fun OutputControls(state: WorkspaceState, workspace: WorkspaceViewModel, showFormat: Boolean = false) {
-    if (showFormat) {
+    if (showFormat || state.output.format == ExportFormat.PNG) {
         MirrorControlSection("图片格式", "PNG 透明底用于「胶片暗盒」「记忆票根」；其他画框保留自身底色。") {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 for (format in ExportFormat.entries) {
@@ -351,21 +360,30 @@ internal fun OutputControls(state: WorkspaceState, workspace: WorkspaceViewModel
                         Modifier.weight(1f), enabled = !state.busy, label = { Text(format.title) })
                 }
             }
-            if (state.output.format == ExportFormat.PNG) Text("PNG 为无损格式，不使用 JPEG 压缩质量。",
+            if (state.output.format == ExportFormat.PNG) Text("PNG 无损保存颗粒，文件可能很大。无需透明底时建议使用 JPEG。",
                 style = MaterialTheme.typography.bodySmall, color = LocalFilmMaterials.current.secondaryInk)
         }
     }
     MirrorControlSection("输出尺寸", "尺寸决定像素数量；JPEG 压缩质量决定文件的精细度。") {
-        ParameterSlider("照片尺寸", "${state.output.dimensionPercent}%", state.output.dimensionPercent.toFloat(), 1f..100f,
+        val cartridge = state.frame.preset == FramePreset.FILM
+        ParameterSlider(if (cartridge) "暗盒成片尺寸" else "照片尺寸", "${state.output.dimensionPercent}%", state.output.dimensionPercent.toFloat(), 1f..100f,
             !state.busy, steps = 98) { workspace.output(state.output.copy(dimensionPercent = it.roundToInt())) }
         ParameterSlider("JPEG 压缩质量", "${state.output.compressionQuality}", state.output.compressionQuality.toFloat(), 1f..100f,
-            !state.busy && (!showFormat || state.output.format == ExportFormat.JPEG), steps = 98) {
+            !state.busy && state.output.format == ExportFormat.JPEG, steps = 98) {
             workspace.output(state.output.copy(compressionQuality = it.roundToInt()))
         }
-        state.current?.let { photo -> Text(state.output.contentSize(photo.size).let { "照片有效尺寸 ${it.width} × ${it.height}，画框会扩展画布。" },
-            style = MaterialTheme.typography.bodySmall, color = LocalFilmMaterials.current.secondaryInk) }
+        if (state.output.format != ExportFormat.JPEG || state.output.compressionQuality > JpegOutput.DEFAULT_QUALITY) {
+            MirrorTextAction("节省空间 · 使用 JPEG ${JpegOutput.DEFAULT_QUALITY}", {
+                workspace.output(state.output.copy(format = ExportFormat.JPEG, compressionQuality = JpegOutput.DEFAULT_QUALITY))
+            }, enabled = !state.busy)
+        }
         state.current?.let { photo ->
-            val canvas = workspace.exportLayout(photo.id).canvas
+            val layout = workspace.exportLayout(photo.id)
+            val size = layout.photoSize
+            val canvas = layout.canvas
+            if (cartridge) Text("暗盒和留白计入总像素，照片等比缩小。", style = MaterialTheme.typography.bodySmall)
+            Text("照片区域 ${size.width} × ${size.height}", style = MaterialTheme.typography.bodySmall,
+                color = LocalFilmMaterials.current.secondaryInk)
             Text("最终画布 ${canvas.width} × ${canvas.height}", style = MaterialTheme.typography.bodySmall,
                 color = LocalFilmMaterials.current.secondaryInk)
         }
@@ -395,13 +413,18 @@ internal fun FilmReveal(state: WorkspaceState, workspace: WorkspaceViewModel, on
             delay(if (reduced) 0 else 600); finish()
         }
     }
-    val p = if (!negative) 1f else progress.value
-    val a = 2f * p - 1f
-    val b = (1f - p) * 255f
-    val matrix = ColorMatrix(floatArrayOf(a, 0f, 0f, 0f, b, 0f, a, 0f, 0f, b, 0f, 0f, a, 0f, b, 0f, 0f, 0f, 1f, 0f))
-    // An uncluttered reveal: full available stage for the body, quiet controls overlaid.
+    // Only the photo and camera translation observe progress.
+    val revealFilter: () -> ColorFilter? = {
+        val p = if (negative) progress.value else 1f
+        if (p >= 1f) null else {
+            val a = 2f * p - 1f
+            val b = (1f - p) * 255f
+            ColorFilter.colorMatrix(ColorMatrix(floatArrayOf(
+                a, 0f, 0f, 0f, b, 0f, a, 0f, 0f, b, 0f, 0f, a, 0f, b, 0f, 0f, 0f, 1f, 0f)))
+        }
+    }
     Box(Modifier.fillMaxSize()) {
-        DevelopmentCamera(state,workspace,ColorFilter.colorMatrix(matrix),progress.value,onReady={ready=true})
+        DevelopmentCamera(state, workspace, revealFilter, { progress.value }, onReady = { ready = true })
         MirrorTextAction("跳过",onFinish,Modifier.align(Alignment.TopEnd).padding(top=8.dp,end=12.dp))
         Column(Modifier.align(Alignment.BottomCenter).padding(horizontal=20.dp,vertical=16.dp),
             horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(5.dp)) {

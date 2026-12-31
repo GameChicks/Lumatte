@@ -33,6 +33,24 @@ class BatchContractTest {
                 assertTrue(layout.photo.right <= layout.canvas.width && layout.photo.bottom <= layout.canvas.height)
             }
     }
+    @Test fun cartridgeOutputIncludesMarginsInThePixelBudget() {
+        for (input in listOf(PixelSize(6000, 4000), PixelSize(4000, 6000))) {
+            for (ratio in FrameRatio.entries) for (percent in listOf(1, 50, 100)) {
+                val content = JpegOutput(percent).contentSize(input)
+                val budget = content.width.toLong() * content.height
+                for (stock in listOf(false, true)) {
+                    val frame = FrameOptions(preset = FramePreset.FILM, ratio = ratio, roll120 = true)
+                    val layout = FrameLayouts.forOutput(content, frame, stockArtwork = stock)
+                    val pixels = layout.canvas.width.toLong() * layout.canvas.height
+                    assertTrue(pixels <= budget)
+                    assertTrue(budget - pixels <= layout.canvas.width + layout.canvas.height + 1L)
+                    assertTrue(layout.photoSize.width < content.width && layout.photoSize.height < content.height)
+                    assertNotNull(layout.cartridge)
+                }
+                assertEquals(content, FrameLayouts.forOutput(content, FrameOptions()).canvas)
+            }
+        }
+    }
     @Test fun specialHalationDefaultsDoNotSpreadToOtherStocks() {
         assertTrue(FilmParameters("cinestill_800t").halationEnabled)
         assertTrue(FilmParameters("cinestill_400d").halationEnabled)

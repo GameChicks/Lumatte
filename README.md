@@ -8,7 +8,7 @@
 
 本项目由社区独立开发，与 Panasonic / 松下没有隶属关系；LUMIX、Kodak、Fujifilm、Ilford 等商标与产品名只用于标识相机和胶片风格。最低支持 Android 11（API 30），应用 ID 为 `com.lumixfilmmirror.app`，应用代码按 [GNU GPL v3.0](LICENSE) 开源。
 
-![应用版本](https://img.shields.io/badge/版本-1.0.0-blue)
+![应用版本](https://img.shields.io/badge/版本-1.0.2-blue)
 ![Android](https://img.shields.io/badge/Android-11%2B-green)
 ![Kotlin](https://img.shields.io/badge/Kotlin-2.2.20-purple)
 ![Jetpack Compose](https://img.shields.io/badge/Compose-BOM_2025.10.00-4285F4)
@@ -21,9 +21,15 @@
 ![LibRaw](https://img.shields.io/badge/LibRaw-0.22.2-lightgrey)
 ![胶片目录](https://img.shields.io/badge/胶片目录-24_款-ff69b4)
 
-[下载 1.0.0 APK](https://github.com/GameChicks/Lumatte/releases/download/v1.0.0/Lumatte-1.0.0-build19-debug.apk) · [所有 Release](https://github.com/GameChicks/Lumatte/releases) · [版本记录](https://github.com/GameChicks/Lumatte/releases) · [构建说明](BUILDING.md) · [第三方许可](THIRD_PARTY_NOTICES.md)
+[下载 1.0.2 APK](https://github.com/GameChicks/Lumatte/releases/download/v1.0.2/Lumatte-1.0.2.apk) · [所有 Release](https://github.com/GameChicks/Lumatte/releases) · [版本记录](https://github.com/GameChicks/Lumatte/releases) · [构建说明](BUILDING.md) · [第三方许可](THIRD_PARTY_NOTICES.md)
 
-## 后续源码修正（尚未打包）
+## 1.0.2 导出体积与动画优化
+
+- 新安装默认使用 JPEG 质量 90。相机直存和切换画框不再修改编辑器的输出格式或压缩质量。已有设置继续保留，使用 PNG 或高质量 JPEG 的用户可以在输出面板点「节省空间 · 使用 JPEG 90」。
+- 胶片暗盒把照片、暗盒与留白一起计入成片总像素。以 6000 × 4000 的照片为例，尺寸选 100% 时，带暗盒的成片最多约 2400 万像素。照片在框内等比缩小。
+- 减少胶片参数拖动期间的重复渲染，优化显影、胶卷轮播、LUT 卡片和底部导航的逐帧更新。保留原有颗粒与光晕参数。
+
+## 1.0.1 编辑与预览修正
 
 - 修正“原片”编辑路径显示微调数值却跳过实际处理的问题；曝光仍为原图输入端的线性光 2^EV 增益。重新渲染期间明确显示预览更新状态，避免把旧照片当作当前数值的结果。
 - 从编辑页返回 Film / LUT 主界面时结束当前待处理列表，资产库原片与导出记录保留；进入色彩库选 LUT 的临时跳转继续保留编辑列表。
@@ -56,26 +62,14 @@
 - 胶卷片边改为参考项目的 135 片边设计：按胶卷区分字样、点阵、片号和 DX（没有来源代码的胶卷不虚构 DX）。保留照片实际比例，包括竖图与全景；画框在胶片处理后合成，因此不是上游化学片边模拟的逐像素复刻。
 - 画框页新增「日期后背」开关，对全批次生效，无边框也可开启。自动打印 EXIF 拍摄日期；缺失时采用导入副本日期。原图及其 EXIF 不改写。
 
-本地体验包包含以上改动；定向检查范围见上文。手机、相机与图像一致性验收仍待实际设备确认。上方下载链接仍是既有公开发布版本。
+[1.0.1 正式发布记录](https://github.com/GameChicks/Lumatte/releases/tag/v1.0.1)（versionCode 23）
 
 ## ⏬ 下载与版本
 
-**当前版本：1.0.0（versionCode 19）**，2026-10-18 发布，最低 Android 11。
+**Lumatte 1.0.2（versionCode 24）** · 最低 Android 11
 
-- [Lumatte 1.0.0 APK](https://github.com/GameChicks/Lumatte/releases/download/v1.0.0/Lumatte-1.0.0-build19-debug.apk)，205.2 MiB
-- [Release 页面](https://github.com/GameChicks/Lumatte/releases/tag/v1.0.0) · [1.0.0 发布记录](https://github.com/GameChicks/Lumatte/releases/tag/v1.0.0)
-
-<details>
-<summary>APK 校验信息</summary>
-
-- 文件名：`Lumatte-1.0.0-build19-debug.apk`
-- 文件大小：215,163,482 字节
-- APK SHA-256：`EE59734C0071C5D13451352FA23B6D2ACB506A28C7EF10A36FCDC3A829AC4778`
-- Android Debug 证书 SHA-256：`1a2e67ceaad95c8d88371b23663d1e71ea587132ec2e48114705067cce4c6a41`
-
-</details>
-
-> ⚠️ 这个 APK 使用 **Android debug 证书签名**，适合体验和验证，不是应用商店签名包。1.0.0 发布记录中，打包、APK v2 签名、版本信息和 16 KiB 对齐检查均已核验；没有运行测试，也没有进行实体手机或相机验证。设备兼容性与实际影像效果仍需要在你自己的环境中确认。
+- [下载 APK](https://github.com/GameChicks/Lumatte/releases/download/v1.0.2/Lumatte-1.0.2.apk) · [SHA-256 校验文件](https://github.com/GameChicks/Lumatte/releases/download/v1.0.2/SHA256-1.0.2.txt) · [更新说明](https://github.com/GameChicks/Lumatte/releases/tag/v1.0.2)
+- 1.0.2 沿用 1.0.1 的 release 签名。1.0.0 使用不同的调试签名，不能直接覆盖安装。卸载前请先备份需要保留的照片、LUT 与记录，卸载会清除应用私有数据。
 
 ## 📚 使用指南
 
@@ -87,7 +81,7 @@
 
 > ⚠️ 开始前至少知道三件事：
 > 1. RAW 默认提取内嵌 JPEG；文件导入可主动选择传感器原始解码，产出 10bit 宽色域工作缓存，并非完整 16 位 RAW 编辑器；
-> 2. 照片尺寸 100% 指「有效输入照片」的 100%，画框是在原图外**扩展画布**，不会静默缩小照片；
+> 2. 照片尺寸 100% 以有效输入为准。胶片暗盒将整张成片控制在输入总像素以内，等比缩小照片以容纳暗盒和留白。其他画框仍向外扩展画布；
 > 3. 1.0.0 是调试签名 APK，相机与设备兼容性尚未逐机型验证。
 
 ### 快速开始
@@ -150,7 +144,7 @@
 2. 顶部页签：「画框」/「文字与细节」/「输出」。
 3. 「画框」提供 11 款：无边框、白色相纸、黑色画廊、胶片暗盒、记忆票根、拍立得、暮色、雾面、取色相框、典藏纸框、幻灯片夹。本批全部照片使用同一款画框。
 4. 「文字与细节」：签名 / 水印文字（≤240 字）、EXIF 显示开关（机型、镜头、焦距、光圈、快门、ISO、拍摄时间）、7 款内置字体与自定义字体导入、画布比例、纸边、方向、取色策略、暗盒标签等。
-5. 「输出」：图片格式（JPEG / PNG 透明底）、照片尺寸（1–100%，默认 100%）、JPEG 压缩质量（1–100，默认 95）、最终画布尺寸；保存到系统相册的 `Pictures/LumixFilmMirror`，或通过「选择文件夹」用系统 SAF 指定位置。
+5. 「输出」：图片格式（JPEG / PNG 透明底）、照片尺寸（1–100%，默认 100%）、JPEG 压缩质量（1–100，默认 90）、最终画布尺寸；保存到系统相册的 `Pictures/LumixFilmMirror`，或通过「选择文件夹」用系统 SAF 指定位置。
 6. 点「导出本批 · N 张」，完成后可查看结果；导出文件名形如 `LFM-yyyyMMdd-HHmmss-SSS-<UUID>.jpg`（PNG 为 `.png`），每次导出独立，不会覆盖已有照片。
 
 
@@ -271,7 +265,7 @@
 - 11 款画框、8 种画布比例、纸边 2%–12%，画布方向可跟随照片或强制横 / 竖。
 - 签名 / 标题 / 副标题 / 页脚文字，7 款内置字体，支持导入 TTF / OTF / TTC（≤32 MiB）。
 - EXIF 文字逐项开关，开关应用于整批；每张照片只显示实际检测到的数据。
-- 照片尺寸与 JPEG 压缩质量独立：默认 100% / 95；画框扩展画布，不静默缩小原图。
+- 照片尺寸与 JPEG 压缩质量独立：默认 100% / 90。切换画框保留已选格式，相机直存原图不改编辑器的输出偏好。已有高质量 JPEG 或 PNG 设置可在输出面板点「节省空间 · 使用 JPEG 90」。
 - 「输出」可选 JPEG（默认）或 PNG 透明底：透明底只对「胶片暗盒」「记忆票根」生效，暗盒、胶片条、纸票、齿边、照片与文字照常绘制，其余画框保留自身底色；PNG 不写 EXIF，也不使用压缩质量。
 - 保存到系统相册 `Pictures/LumixFilmMirror` 或 SAF 自选文件夹；导出文件名 `LFM-…`，独立不覆盖。
 - 「水印」栏可对原图直接加画框，不套胶片或 LUT 效果。
@@ -406,7 +400,7 @@ flowchart LR
 | 参数 | 取值 | 说明 |
 | --- | --- | --- |
 | 画框 | 11 款 | 整批共用同一款 |
-| 画布比例 | 原比例 / 1:1 / 3:2 / 4:3 / 7:6 / 5:4 / 15:9 / 2:1 | 画框扩展画布 |
+| 画布比例 | 原比例 / 1:1 / 3:2 / 4:3 / 7:6 / 5:4 / 15:9 / 2:1 | 胶片暗盒在总像素内排版，其他画框向外扩展 |
 | 纸边 | 2%–12% | 可调纸边宽度 |
 | 画布方向 | 跟随照片 / 横向 / 竖向 | |
 | 签名文字 | ≤240 字 | |
@@ -418,8 +412,8 @@ flowchart LR
 | 参数 | 取值 | 说明 |
 | --- | --- | --- |
 | 图片格式 | JPEG（默认）/ PNG 透明底 | PNG 不写 EXIF、不使用压缩质量；透明只对「胶片暗盒」「记忆票根」生效 |
-| 照片尺寸 | 1–100%，默认 100% | 100% 表示保留有效输入照片的像素尺寸 |
-| JPEG 压缩质量 | 1–100，默认 95 | 与照片尺寸是两个独立设置 |
+| 照片尺寸 | 1–100%，默认 100% | 胶片暗盒按成片总像素控制，其他模板按照片区域控制 |
+| JPEG 压缩质量 | 1–100，默认 90 | 与照片尺寸是两个独立设置 |
 | 保存位置 | 相册 `Pictures/LumixFilmMirror` / SAF 文件夹 | 通过系统相册或 SAF 发布 |
 
 ## 📱 兼容与已知限制
@@ -433,7 +427,7 @@ flowchart LR
 | 输出 | JPEG（默认）或 PNG 透明底；PNG 透明只对「胶片暗盒」「记忆票根」生效，不写 EXIF；视频按相机原文件保存，不进入胶片 / LUT / 画框流程 |
 | LUT | 输入需与源照片色彩空间匹配；无 LUT 导出 / 互转 |
 | Lumix Lab | 依赖官方服务；只在你主动选择时下载 LUT，可能受网络与服务状态影响 |
-| APK | debug 签名，没有应用商店版本 |
+| APK | 1.0.1 起使用 release 签名，由 GitHub Releases 分发 |
 | 测试 | 没有 CI 与自动测试钩子；JVM 检查只在维护者明确要求时手动运行 |
 
 ## 🎨 使用场景

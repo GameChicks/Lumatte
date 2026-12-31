@@ -4,6 +4,9 @@
 #include <EGL/eglext.h>
 #include <GLES3/gl3.h>
 #include <cstring>
+#if defined(__aarch64__)
+#include <arm_neon.h>
+#endif
 #include <memory>
 #include <sstream>
 #include <utility>
@@ -43,6 +46,22 @@ void texture_parameters(GLenum target) {
     glTexParameteri(target, GL_TEXTURE_BASE_LEVEL, 0); glTexParameteri(target, GL_TEXTURE_MAX_LEVEL, 0);
 }
 
+// Check every alpha sentinel before committing the tile. Bitmap rows may have padding.
+bool alpha_matches(const uint8_t* original, const uint8_t* output, uint32_t width) {
+    uint32_t x = 0;
+#if defined(__aarch64__)
+    uint8x16_t diff = vdupq_n_u8(0);
+    for (; x + 4 <= width; x += 4) {
+        diff = vorrq_u8(diff, veorq_u8(vld1q_u8(original + x * 4), vld1q_u8(output + x * 4)));
+    }
+    // Android arm64 is little endian. Alpha occupies the high byte of each RGBA word.
+    if (vmaxvq_u32(vreinterpretq_u32_u8(diff)) >= 0x01000000u) return false;
+#endif
+    for (; x < width; ++x)
+        if (output[x * 4 + 3] != original[x * 4 + 3]) return false;
+    return true;
+}
+
 class Device {
     EGLDisplay display = EGL_NO_DISPLAY;
     EGLContext context = EGL_NO_CONTEXT;
@@ -51,6 +70,7 @@ class Device {
     // Input, response, development, scan, lens, halo, JPEG look, output.
     std::array<GLuint, 8> textures{};
     int tile_edge = 0, max_3d = 0, max_field_edge = 0;
+    std::vector<uint8_t> readback;
     std::string loaded_model;
     uint64_t loaded_response_generation=0;
     bool bound = false;
@@ -225,7 +245,10 @@ public:
         glUniform1i(uniform("uHalation"), !spatial.halo_field().values.empty()); glUniform1i(uniform("uGrain"), effects.grain);
         glUniform1ui(uniform("uSeed"), uint32_t(seed) ^ hash(uint32_t(seed >> 32)));
         gl_check("Configure film GPU");
-        std::vector<uint8_t> readback(size_t(tile_edge) * tile_edge * 4);
+        const GLint origin = uniform("uOrigin");
+        const size_t required = size_t(std::min(uint32_t(tile_edge), image.width)) *
+                                std::min(uint32_t(tile_edge), image.height) * 4;
+        if (readback.size() < required) readback.resize(required);
         bind_texture(0, GL_TEXTURE_2D, 0);
         glPixelStorei(GL_UNPACK_ROW_LENGTH, GLint(image.stride / 4));
         for (uint32_t top = 0; top < image.height; top += uint32_t(tile_edge)) {
@@ -235,7 +258,7 @@ public:
                 const uint32_t height = std::min(uint32_t(tile_edge), image.height - top);
                 const uint8_t* input = image.pixels + size_t(top) * image.stride + size_t(left) * 4;
                 glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, GLsizei(width), GLsizei(height), GL_RGBA, GL_UNSIGNED_BYTE, input);
-                glViewport(0, 0, GLsizei(width), GLsizei(height)); glUniform2i(uniform("uOrigin"), GLint(left), GLint(top));
+                glViewport(0, 0, GLsizei(width), GLsizei(height)); glUniform2i(origin, GLint(left), GLint(top));
                 glDrawArrays(GL_TRIANGLES, 0, 3); gl_check("Render film tile"); check();
                 glReadPixels(0, 0, GLsizei(width), GLsizei(height), GL_RGBA, GL_UNSIGNED_BYTE, readback.data());
                 gl_check("Read film tile"); check();
@@ -244,8 +267,7 @@ public:
                     check();
                     const uint8_t* original = input + size_t(y) * image.stride;
                     const uint8_t* output = readback.data() + size_t(y) * width * 4;
-                    for (uint32_t x = 0; x < width; ++x)
-                        if (output[size_t(x)*4 + 3] != original[size_t(x)*4 + 3]) throw GlesError("Invalid numerical film GPU output");
+                    if (!alpha_matches(original, output, width)) throw GlesError("Invalid numerical film GPU output");
                 }
                 // Texture row 0, GL row 0 and the logical top row use the same index; no second flip.
                 for (uint32_t y = 0; y < height; ++y) {

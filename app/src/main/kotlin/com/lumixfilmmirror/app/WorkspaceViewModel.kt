@@ -474,11 +474,6 @@ class WorkspaceViewModel(application: Application) : AndroidViewModel(applicatio
             notice("胶卷片边仅适用于胶片模拟")
             return
         }
-        if (frame.preset != snapshot.frame.preset && frame.preset in setOf(
-                com.lumixfilmmirror.model.FramePreset.FILM, com.lumixfilmmirror.model.FramePreset.TICKET,
-                com.lumixfilmmirror.model.FramePreset.STOCK_FILM)) {
-            output(snapshot.output.copy(format = com.lumixfilmmirror.model.ExportFormat.PNG))
-        }
         frameDrafts[id] = frame
         mutable.update { it.copy(frame = frame, processingBatches = it.processingBatches.map { batch ->
             if (batch.id == id) batch.copy(frame = frame) else batch
@@ -895,14 +890,22 @@ class WorkspaceViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
     fun output(settings: JpegOutput) {
-        if (!mutable.value.busy) { mutable.update { it.copy(output = settings) }; persistPreferences() }
+        if (mutable.value.busy || mutable.value.output == settings) return
+        mutable.update { it.copy(output = settings) }
+        persistPreferences()
     }
     fun destination(destination: ExportDestination) {
         if (!mutable.value.busy) { mutable.update { it.copy(destination = destination) }; persistPreferences() }
     }
 
-    fun export(retryOnly: Boolean = false) {
-        val snapshot = mutable.value
+    fun export(retryOnly: Boolean = false) = enqueueExport(mutable.value, retryOnly)
+
+    // Camera transfers use a one-off original JPEG request without changing editor preferences.
+    fun saveCameraOriginals() = enqueueExport(mutable.value.copy(
+        output = JpegOutput(100, 100), destination = ExportDestination.Gallery
+    ), retryOnly = false)
+
+    private fun enqueueExport(snapshot: WorkspaceState, retryOnly: Boolean) {
         if (snapshot.busy || camera.cameraState.value.busy || snapshot.photos.isEmpty()) return
         val previousRun = snapshot.exportRuns.firstOrNull { it.id == snapshot.exportRunId }
         val retryIds = previousRun?.items?.filter { it.state == ExportItemState.FAILED }?.map { it.photo.id }?.toSet()

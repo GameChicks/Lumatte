@@ -28,10 +28,23 @@ data class FloatBox(val left: Float, val top: Float, val right: Float, val botto
     val height get() = bottom - top
 }
 
-data class FrameLayout(val canvas: PixelSize, val photo: FloatBox, val caption: FloatBox, val cartridge: FloatBox?)
+data class FrameLayout(val canvas: PixelSize, val photo: FloatBox, val caption: FloatBox, val cartridge: FloatBox?) {
+    val photoSize get() = PixelSize(maxOf(1, round(photo.width).toInt()), maxOf(1, round(photo.height).toInt()))
+}
 
-/** Recovered Film Companion proportions. Percent affects the photo, never a hidden canvas cap. */
+/** Base geometry uses the requested photo dimensions. Exports and previews share forOutput. */
 object FrameLayouts {
+    /** FILM budgets the whole composition, including ratio padding, before decoding any pixels. */
+    fun forOutput(content: PixelSize, frame: FrameOptions, stockArtwork: Boolean = false): FrameLayout {
+        val layout = plan(content, frame, stockArtwork)
+        if (frame.preset != FramePreset.FILM) return layout
+        val budget = content.width.toLong() * content.height
+        val canvas = layout.canvas
+        val scale = kotlin.math.sqrt(budget.toDouble() / (canvas.width.toLong() * canvas.height))
+        fun fit(edge: Int) = (edge * scale).toLong().coerceIn(1L, budget).toInt()
+        return resized(layout, PixelSize(fit(canvas.width), fit(canvas.height)))
+    }
+
     fun plan(content: PixelSize, frame: FrameOptions, stockArtwork: Boolean = false): FrameLayout {
         val pw = content.width.toFloat()
         val ph = content.height.toFloat()
@@ -120,6 +133,10 @@ object FrameLayouts {
         val scale = if (upscale) requested else minOf(1.0, requested)
         val canvas = PixelSize(maxOf(1, (layout.canvas.width * scale).toInt()),
             maxOf(1, (layout.canvas.height * scale).toInt()))
+        return resized(layout, canvas)
+    }
+
+    private fun resized(layout: FrameLayout, canvas: PixelSize): FrameLayout {
         val sx = canvas.width.toFloat() / layout.canvas.width
         val sy = canvas.height.toFloat() / layout.canvas.height
         fun FloatBox.scaled() = FloatBox(left * sx, top * sy, right * sx, bottom * sy)

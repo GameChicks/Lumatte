@@ -68,8 +68,8 @@ private fun developmentGate(availableWidth: Float, availableHeight: Float, ratio
 
 /** Fictional variable film gate; the image and all four material corners keep their own proportions. */
 @Composable
-internal fun DevelopmentCamera(state: WorkspaceState, workspace: WorkspaceViewModel, filter: ColorFilter,
-    progress: Float, onReady: (Bitmap) -> Unit) {
+internal fun DevelopmentCamera(state: WorkspaceState, workspace: WorkspaceViewModel, filter: () -> ColorFilter?,
+    progress: () -> Float, onReady: (Bitmap) -> Unit) {
     // Rotate this presentation only. The Activity, controls, source pixels and export stay unchanged.
     QuarterTurnViewport(clockwise = true, modifier = Modifier.fillMaxSize()) {
         DevelopmentCameraBody(state, workspace, filter, progress, onReady)
@@ -77,8 +77,8 @@ internal fun DevelopmentCamera(state: WorkspaceState, workspace: WorkspaceViewMo
 }
 
 @Composable
-private fun DevelopmentCameraBody(state: WorkspaceState, workspace: WorkspaceViewModel, filter: ColorFilter,
-    progress: Float, onReady: (Bitmap) -> Unit) {
+private fun DevelopmentCameraBody(state: WorkspaceState, workspace: WorkspaceViewModel, filter: () -> ColorFilter?,
+    progress: () -> Float, onReady: (Bitmap) -> Unit) {
     val context = LocalContext.current
     val camera by workspace.cameraState.collectAsState()
     val model = developmentCameraModel(state.current?.metadata?.camera, camera.device?.model?.takeIf { camera.connected })
@@ -101,7 +101,7 @@ private fun DevelopmentCameraBody(state: WorkspaceState, workspace: WorkspaceVie
         val ratio = maxOf(source.size.width, source.size.height).toFloat() / minOf(source.size.width, source.size.height)
         val gate = developmentGate(maxWidth.value, maxHeight.value, ratio)
         Box(Modifier.width(gate.width.dp).height(gate.height.dp).graphicsLayer {
-            translationY = (1f - progress) * 5.dp.toPx()
+            translationY = (1f - progress()) * 5.dp.toPx()
         }) {
             Canvas(Modifier.fillMaxSize()) {
                 val unit = gate.scale.dp.toPx()
